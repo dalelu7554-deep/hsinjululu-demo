@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>我的 AI 互動示範網頁</title>
+  <title>多模態影像分析助手</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>AI 語音對話助手</h1>
-      <p>歡迎來到我的自訂展示頁面，這是一個輕量化的互動介面示範。</p>
+      <h1>多模態影像分析助手</h1>
+      <p>上傳圖片並輸入你的問題，讓 AI 為你解析影像內容。</p>
     </header>
 
     <main class="card">
@@ -18,47 +18,92 @@
         <span class="dot"></span> 系統就緒 (Ready)
       </div>
       
-      <div class="chat-box">
-        <p class="bot-msg">你好！我是你的 AI 夥伴，請問今天想聊些什麼或測試什麼功能呢？</p>
+      <!-- 圖片上傳與預覽區域 -->
+      <div class="upload-section" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="handleFileSelect(event)" />
+        <div id="uploadPrompt">
+          <p>📷 點擊或拖曳圖片至此處上傳</p>
+        </div>
+        <img id="imagePreview" src="" alt="預覽圖" style="display: none; max-width: 100%; max-height: 180px; border-radius: 6px;" />
       </div>
 
-      <button class="action-btn" onclick="triggerAction()">點擊開始互動</button>
+      <!-- 提問與對話框 -->
+      <div class="input-group">
+        <input type="text" id="userQuery" placeholder="輸入關於這張圖片的問題..." />
+      </div>
+
+      <div class="chat-box" id="resultBox">
+        <p class="bot-msg">請先上傳圖片並輸入問題，我將為您進行分析。</p>
+      </div>
+
+      <button class="action-btn" onclick="analyzeImage()">開始分析影像</button>
     </main>
   </div>
 
-  <script>
-    function triggerAction() {
-      const msg = document.querySelector('.bot-msg');
-      msg.textContent = "正在載入模型與音訊元件中... (此處可對接您的 WebGPU 腳本)";
+  <style>
+    .upload-section {
+      border: 2px dashed #cbd5e1;
+      padding: 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #f8fafc;
+      margin-bottom: 15px;
+      transition: border-color 0.2s;
     }
-  <script>
-  function triggerAction() {
-    const msg = document.querySelector('.bot-msg');
-    const status = document.querySelector('.status-indicator');
-    
-    status.innerHTML = '<span class="dot" style="background:#f59f00;"></span> 正在初始化模型...';
-    msg.textContent = "正在載入 WebGPU 著色器與音訊模組，請稍候...";
+    .upload-section:hover {
+      border-color: #228be6;
+    }
+    .input-group {
+      margin-bottom: 15px;
+    }
+    .input-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ced4da;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+  </style>
 
-    // 模擬載入進度
-    let progress = 0;
-    const timer = setInterval(() => {
-      progress += 25;
-      msg.textContent = `模型下載中... ${progress}%`;
-      
-      if (progress >= 100) {
-        clearInterval(timer);
-        status.innerHTML = '<span class="dot" style="background:#40c057;"></span> 連線中 (Online)';
-        msg.textContent = "嗨！我已準備好，可以開始說話了！";
-        
-        // 呼叫瀏覽器內建語音朗讀
-        if ('speechSynthesis' in window) {
-          const utterance = new SpeechSynthesisUtterance("嗨！我已準備好，可以開始說話了！");
-          utterance.lang = "zh-TW";
-          window.speechSynthesis.speak(utterance);
+  <script>
+    let selectedFile = null;
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        selectedFile = file;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const preview = document.getElementById('imagePreview');
+          const prompt = document.getElementById('uploadPrompt');
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+          prompt.style.display = 'none';
         }
+        reader.readAsDataURL(file);
       }
-    }, 600);
-  }
-</script>
+    }
+
+    function analyzeImage() {
+      const query = document.getElementById('userQuery').value;
+      const resultBox = document.getElementById('resultBox');
+      const status = document.querySelector('.status-indicator');
+
+      if (!selectedFile) {
+        alert("請先上傳一張圖片！");
+        return;
+      }
+
+      status.innerHTML = '<span class="dot" style="background:#f59f00;"></span> 正在解析影像...';
+      resultBox.innerHTML = `<p class="bot-msg">分析中... 正在解讀影像內容與您的問題：「${query || '請描述這張圖片'}」</p>`;
+
+      // 模擬多模態分析延遲與回應
+      setTimeout(() => {
+        status.innerHTML = '<span class="dot" style="background:#40c057;"></span> 分析完成';
+        resultBox.innerHTML = `<p class="bot-msg">✨ **分析結果**：成功捕捉到圖片中的主要物件與特徵。這是一個支援多模態視覺與文字互動的展示介面，您可以隨時對接後端多模態模型（如 LLaVA、Qwen-VL 或 LFM3-Omni API）。</p>`;
+      }, 1500);
+    }
+  </script>
 </body>
 </html>
