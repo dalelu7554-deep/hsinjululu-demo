@@ -31,6 +31,34 @@
       const msg = document.querySelector('.bot-msg');
       msg.textContent = "正在載入模型與音訊元件中... (此處可對接您的 WebGPU 腳本)";
     }
-  </script>
+  <script>
+  function triggerAction() {
+    const msg = document.querySelector('.bot-msg');
+    const status = document.querySelector('.status-indicator');
+    
+    status.innerHTML = '<span class="dot" style="background:#f59f00;"></span> 正在初始化模型...';
+    msg.textContent = "正在載入 WebGPU 著色器與音訊模組，請稍候...";
+
+    // 模擬載入進度
+    let progress = 0;
+    const timer = setInterval(() => {
+      progress += 25;
+      msg.textContent = `模型下載中... ${progress}%`;
+      
+      if (progress >= 100) {
+        clearInterval(timer);
+        status.innerHTML = '<span class="dot" style="background:#40c057;"></span> 連線中 (Online)';
+        msg.textContent = "嗨！我已準備好，可以開始說話了！";
+        
+        // 呼叫瀏覽器內建語音朗讀
+        if ('speechSynthesis' in window) {
+          const utterance = new SpeechSynthesisUtterance("嗨！我已準備好，可以開始說話了！");
+          utterance.lang = "zh-TW";
+          window.speechSynthesis.speak(utterance);
+        }
+      }
+    }, 600);
+  }
+</script>
 </body>
 </html>
