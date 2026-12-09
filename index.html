@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemma 看圖說故事｜手繪相機版</title>
+  <title>Gemma 看圖說故事｜手繪相機 & 黏土小城版</title>
   <link rel="stylesheet" href="style.css" />
   <!-- 載入瀏覽器端免金鑰 AI 視覺辨識模型 (TensorFlow.js + MobileNet + COCO-SSD) -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
@@ -18,11 +18,38 @@
       --ink-muted: #5c534c;
       --accent-sky: #dbeafe;
       --accent-lavender: #ede9fe;
+      --accent-mint: #dcfce7;
       --lcd-bg: #e6eed6;
       --lcd-ink: #1f2d16;
       --shutter-coral: #f97316;
       --shutter-coral-hover: #ea580c;
       --border-sketch: #2b2623;
+      --card-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
+      --card-shadow: 6px 6px 0px var(--border-sketch);
+      --pill-shadow: 2px 2px 0 var(--border-sketch);
+      --btn-shadow: 3px 3px 0 var(--border-sketch);
+      --btn-border: 2px solid var(--border-sketch);
+    }
+
+    body.theme-clay {
+      --paper-bg: #e8f4fc;
+      --paper-dot: transparent;
+      --card-bg: #fff9ef;
+      --ink-color: #3b2f2f;
+      --ink-muted: #6e5c56;
+      --accent-sky: #bae6fd;
+      --accent-lavender: #e9d5ff;
+      --accent-mint: #bbf7d0;
+      --lcd-bg: #dcfce7;
+      --lcd-ink: #1e3a29;
+      --shutter-coral: #fb7185;
+      --shutter-coral-hover: #f43f5e;
+      --border-sketch: #5c4942;
+      --card-radius: 30px;
+      --card-shadow: 0 10px 0 #c7b2a6, 0 16px 24px rgba(92, 73, 66, 0.14);
+      --pill-shadow: 0 4px 0 #cbb8ac, inset 0 2px 0 rgba(255, 255, 255, 0.75);
+      --btn-shadow: 0 5px 0 #be5366, inset 0 2px 0 rgba(255, 255, 255, 0.55);
+      --btn-border: 2.5px solid #5c4942;
     }
 
     * {
@@ -37,24 +64,47 @@
       background-image: radial-gradient(var(--paper-dot) 1.25px, transparent 1.25px);
       background-size: 20px 20px;
       color: var(--ink-color);
-      padding: 32px 16px;
+      padding: 32px 16px 64px;
       display: flex;
       justify-content: center;
       align-items: flex-start;
+      position: relative;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .clay-town-backdrop {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 150px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body.theme-clay .clay-town-backdrop {
+      display: block;
     }
 
     .sketch-card {
+      position: relative;
+      z-index: 1;
       width: 100%;
-      max-width: 760px;
+      max-width: 780px;
       background: var(--card-bg);
       border: 2.5px solid var(--border-sketch);
-      border-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
+      border-radius: var(--card-radius);
       padding: 28px;
-      box-shadow: 6px 6px 0px var(--border-sketch);
-      position: relative;
+      box-shadow: var(--card-shadow);
+      transition: all 0.22s ease;
     }
 
-    /* 頂部標題與機頂 LCD 顯示區 */
+    body.theme-clay .sketch-card {
+      box-shadow: var(--card-shadow), inset 0 4px 0 rgba(255, 255, 255, 0.85);
+    }
+
     .top-bar {
       display: flex;
       justify-content: space-between;
@@ -75,13 +125,19 @@
       height: 56px;
       flex-shrink: 0;
       background: var(--accent-sky);
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 14px 18px 12px 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 3px 3px 0 var(--border-sketch);
+      box-shadow: var(--btn-shadow);
       transform: rotate(-3deg);
+      transition: all 0.2s ease;
+    }
+
+    body.theme-clay .camera-icon-wrap {
+      border-radius: 20px;
+      transform: rotate(-2deg);
     }
 
     h1 {
@@ -97,7 +153,6 @@
       font-size: 0.9rem;
     }
 
-    /* 相機機頂 LCD 顯示器與底片計數器 */
     .camera-top-lcd {
       background: var(--lcd-bg);
       color: var(--lcd-ink);
@@ -108,6 +163,12 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       min-width: 198px;
       user-select: none;
+      transition: all 0.2s ease;
+    }
+
+    body.theme-clay .camera-top-lcd {
+      border-radius: 18px;
+      box-shadow: 0 5px 0 #9ec5ab, inset 0 2px 0 rgba(255, 255, 255, 0.8);
     }
 
     .lcd-meta-row {
@@ -160,51 +221,71 @@
       padding: 1px 6px;
     }
 
-    /* 說故事語氣選擇器 */
+    .toolbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
     .style-bar {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 16px;
     }
 
     .style-label {
       font-size: 0.88rem;
       font-weight: 700;
       color: var(--ink-muted);
-      margin-right: 4px;
+      margin-right: 2px;
     }
 
-    .style-btn {
+    .style-btn,
+    .theme-btn {
       padding: 6px 14px;
       font-size: 0.86rem;
       font-weight: 700;
+      font-family: inherit;
       background: #fff;
       color: var(--ink-color);
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 999px;
       cursor: pointer;
-      box-shadow: 2px 2px 0 var(--border-sketch);
-      transition: transform 0.12s ease, background-color 0.15s ease;
+      box-shadow: var(--pill-shadow);
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .style-btn.active {
+    .style-btn.active,
+    .theme-btn.active {
       background: var(--accent-sky);
-      transform: translate(-1px, -1px);
-      box-shadow: 3px 3px 0 var(--border-sketch);
+      transform: translateY(-1px);
     }
 
-    /* 手繪取景框上傳區 */
+    body.theme-clay .style-btn.active,
+    body.theme-clay .theme-btn.active {
+      background: var(--accent-mint);
+    }
+
     .viewfinder-dropzone {
       position: relative;
       border: 2.5px dashed var(--border-sketch);
       background: var(--accent-lavender);
       border-radius: 16px 20px 14px 22px;
-      padding: 32px 20px;
+      padding: 24px 20px;
       text-align: center;
       cursor: pointer;
-      transition: transform 0.15s ease, background-color 0.2s ease;
+      transition: transform 0.15s ease, background-color 0.2s ease, border-radius 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    body.theme-clay .viewfinder-dropzone {
+      border-style: solid;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #f3e8ff 0%, #e0f2fe 100%);
+      box-shadow: 0 6px 0 #c9b8df, inset 0 3px 0 rgba(255, 255, 255, 0.8);
     }
 
     .viewfinder-dropzone:hover,
@@ -221,13 +302,13 @@
       padding: 10px 22px;
       background: var(--shutter-coral);
       color: #ffffff;
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 999px;
       font-family: inherit;
       font-weight: 700;
       font-size: 0.95rem;
       cursor: pointer;
-      box-shadow: 3px 3px 0 var(--border-sketch);
+      box-shadow: var(--btn-shadow);
       transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
@@ -235,12 +316,10 @@
     .viewfinder-dropzone:hover .shutter-btn {
       background: var(--shutter-coral-hover);
       transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--border-sketch);
     }
 
     .shutter-btn:active {
-      transform: translate(1px, 1px);
-      box-shadow: 1px 1px 0 var(--border-sketch);
+      transform: translate(1px, 2px);
     }
 
     .shutter-dot {
@@ -251,20 +330,24 @@
       border: 1.5px solid var(--border-sketch);
     }
 
-    /* 壓縮資訊條 */
     .compression-badge {
       display: none;
       margin-top: 16px;
       padding: 10px 14px;
       background: var(--accent-sky);
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 12px 16px 12px 14px;
       font-size: 0.88rem;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      box-shadow: 3px 3px 0 var(--border-sketch);
+      box-shadow: var(--btn-shadow);
+    }
+
+    body.theme-clay .compression-badge {
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #9ec5e0, inset 0 2px 0 rgba(255, 255, 255, 0.75);
     }
 
     .compression-badge.show {
@@ -281,10 +364,9 @@
       font-size: 0.8rem;
     }
 
-    /* 手繪觀景窗預覽框 */
     .preview-box {
       display: none;
-      margin-top: 22px;
+      margin-top: 20px;
       text-align: center;
     }
 
@@ -298,9 +380,15 @@
       max-width: 100%;
       padding: 12px;
       background: #fff;
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 12px;
-      box-shadow: 4px 4px 0 var(--border-sketch);
+      box-shadow: var(--btn-shadow);
+    }
+
+    body.theme-clay .viewfinder-frame {
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: 0 7px 0 #cbb8ac, inset 0 2px 0 rgba(255, 255, 255, 0.85);
     }
 
     .viewfinder-frame::before,
@@ -329,20 +417,249 @@
     #previewImage {
       display: block;
       max-width: 100%;
-      max-height: 420px;
+      max-height: 380px;
       border-radius: 8px;
       object-fit: contain;
     }
 
-    /* 看圖說故事手繪筆記卡 */
+    body.theme-clay #previewImage {
+      border-radius: 16px;
+    }
+
+    /* 主持人舞台：預設直接顯示，讓使用者一進頁面就能看到主持人 */
+    .host-stage {
+      display: block;
+      margin-top: 20px;
+      padding: 18px 20px;
+      background: linear-gradient(135deg, var(--accent-sky) 0%, var(--accent-lavender) 100%);
+      border: 2.5px solid var(--border-sketch);
+      border-radius: 16px 20px 15px 18px;
+      box-shadow: var(--btn-shadow);
+    }
+
+    body.theme-clay .host-stage {
+      border-radius: 26px;
+      box-shadow: 0 7px 0 #c2b2d6, inset 0 3px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .host-layout {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .host-avatar-panel {
+      flex: 0 0 132px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .host-svg {
+      width: 120px;
+      height: 120px;
+      background: #fffdf9;
+      border: 2.5px solid var(--border-sketch);
+      border-radius: 20px 24px 18px 22px;
+      box-shadow: var(--btn-shadow);
+      transform-origin: bottom center;
+      animation: hostIdleWave 2.8s infinite ease-in-out;
+      transition: border-radius 0.2s ease;
+    }
+
+    body.theme-clay .host-svg {
+      border-radius: 28px;
+      box-shadow: 0 6px 0 #cbb8ac, inset 0 3px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    @keyframes hostIdleWave {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(1.5deg); }
+    }
+
+    .host-stage.speaking .host-svg {
+      animation: hostBob 0.55s infinite ease-in-out;
+    }
+
+    @keyframes hostBob {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(-1.5deg); }
+    }
+
+    .host-mouth {
+      transform-origin: 60px 80px;
+      transition: transform 0.07s ease;
+    }
+
+    .host-stage.speaking .host-mouth.mouth-a {
+      transform: scaleY(1.35) scaleX(1.05);
+    }
+
+    .host-stage.speaking .host-mouth.mouth-o {
+      transform: scaleY(1.55) scaleX(0.75);
+    }
+
+    .host-stage.speaking .host-mouth.mouth-e {
+      transform: scaleY(0.75) scaleX(1.2);
+    }
+
+    .host-eye-lid {
+      transform-origin: center;
+      animation: hostBlink 4.2s infinite;
+    }
+
+    @keyframes hostBlink {
+      0%, 94%, 100% { transform: scaleY(0); }
+      96%, 98% { transform: scaleY(1); }
+    }
+
+    .host-name-pill {
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: #fff;
+      border: var(--btn-border);
+      border-radius: 999px;
+      padding: 2px 10px;
+      box-shadow: var(--pill-shadow);
+    }
+
+    .host-broadcast-panel {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .host-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .host-badge-title {
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .host-btn-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .host-action-btn {
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink-color);
+      border: var(--btn-border);
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: var(--pill-shadow);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .host-action-btn:hover {
+      background: var(--shutter-coral);
+      color: #fff;
+    }
+
+    .subtitle-box {
+      background: #fffdf9;
+      border: var(--btn-border);
+      border-radius: 12px 15px 12px 14px;
+      padding: 12px 14px;
+      min-height: 64px;
+      box-shadow: var(--pill-shadow);
+    }
+
+    body.theme-clay .subtitle-box {
+      border-radius: 18px;
+    }
+
+    .subtitle-line {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.75;
+      color: var(--ink-color);
+    }
+
+    .subtitle-highlight {
+      background: #fef08a;
+      border: 1.5px solid var(--border-sketch);
+      border-radius: 6px;
+      padding: 1px 6px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .keyword-stage {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      min-height: 36px;
+    }
+
+    .keyword-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      background: #fff;
+      border: var(--btn-border);
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      box-shadow: var(--pill-shadow);
+      animation: keywordPop 0.42s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+    }
+
+    .keyword-chip:nth-child(even) {
+      background: #fff7ed;
+    }
+
+    .keyword-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      animation: keywordWiggle 2.2s infinite ease-in-out;
+    }
+
+    @keyframes keywordPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.55) translateY(10px) rotate(-6deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0) rotate(0deg);
+      }
+    }
+
+    @keyframes keywordWiggle {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(10deg) scale(1.08); }
+    }
+
     .story-box {
-      margin-top: 22px;
+      margin-top: 18px;
       padding: 20px 22px;
       background: #fffdf5;
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 14px 18px 16px 12px;
-      box-shadow: 4px 4px 0 var(--border-sketch);
+      box-shadow: var(--btn-shadow);
       display: none;
+    }
+
+    body.theme-clay .story-box {
+      border-radius: 24px;
+      box-shadow: 0 7px 0 #cbb8ac, inset 0 2px 0 rgba(255, 255, 255, 0.85);
     }
 
     .story-box.show {
@@ -369,12 +686,13 @@
       padding: 5px 12px;
       font-size: 0.82rem;
       font-weight: 700;
+      font-family: inherit;
       background: var(--accent-lavender);
       color: var(--ink-color);
-      border: 2px solid var(--border-sketch);
+      border: var(--btn-border);
       border-radius: 999px;
       cursor: pointer;
-      box-shadow: 2px 2px 0 var(--border-sketch);
+      box-shadow: var(--pill-shadow);
     }
 
     .rewrite-btn:hover {
@@ -386,6 +704,14 @@
       font-size: 1rem;
       line-height: 1.85;
       color: var(--ink-color);
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: background-color 0.2s ease;
+    }
+
+    .story-paragraph.active-para {
+      background: var(--accent-sky);
+      outline: 2px solid var(--border-sketch);
     }
 
     .story-paragraph:last-child {
@@ -401,8 +727,20 @@
   </style>
 </head>
 <body>
+  <div class="clay-town-backdrop" aria-hidden="true">
+    <svg width="100%" height="150" viewBox="0 0 1200 150" preserveAspectRatio="none">
+      <path d="M0 95 Q150 45 300 90 T600 85 T900 92 T1200 75 L1200 150 L0 150 Z" fill="#bbf7d0"/>
+      <rect x="90" y="64" width="66" height="58" rx="14" fill="#fde68a" stroke="#5c4942" stroke-width="3"/>
+      <path d="M82 68 Q123 36 164 68 Z" fill="#fda4af" stroke="#5c4942" stroke-width="3"/>
+      <rect x="114" y="84" width="18" height="22" rx="6" fill="#e0f2fe" stroke="#5c4942" stroke-width="2.5"/>
+
+      <rect x="970" y="58" width="76" height="64" rx="16" fill="#e9d5ff" stroke="#5c4942" stroke-width="3"/>
+      <path d="M960 62 Q1008 28 1056 62 Z" fill="#93c5fd" stroke="#5c4942" stroke-width="3"/>
+      <rect x="996" y="80" width="22" height="24" rx="7" fill="#fef9c3" stroke="#5c4942" stroke-width="2.5"/>
+    </svg>
+  </div>
+
   <div class="sketch-card">
-    <!-- 頂部區域：相機標題 + 機頂 LCD 顯示器 -->
     <div class="top-bar">
       <div class="header-row">
         <div class="camera-icon-wrap" aria-hidden="true">
@@ -416,11 +754,10 @@
         </div>
         <div>
           <h1>Gemma 看圖說故事</h1>
-          <p class="subtitle">手繪取景風格｜照片自動壓縮瘦身，快門一按替你把畫面寫成小故事</p>
+          <p class="subtitle">手繪相機 & 黏土小城｜照片自動壓縮瘦身，快門一按替你把畫面寫成小故事</p>
         </div>
       </div>
 
-      <!-- 相機機頂 LCD 顯示器 + 底片計數器 -->
       <aside class="camera-top-lcd" aria-label="相機機頂時間與底片計數器">
         <div class="lcd-meta-row">
           <span><span class="lcd-live-dot"></span><span id="lcdDateText">--/-- (---)</span></span>
@@ -433,15 +770,21 @@
       </aside>
     </div>
 
-    <!-- 說故事語氣選擇 -->
-    <div class="style-bar">
-      <span class="style-label">故事語氣：</span>
-      <button type="button" class="style-btn active" data-style="cozy">溫馨日常</button>
-      <button type="button" class="style-btn" data-style="adventure">奇幻冒險</button>
-      <button type="button" class="style-btn" data-style="witty">俏皮幽默</button>
+    <div class="toolbar-row">
+      <div class="style-bar">
+        <span class="style-label">視覺樣式：</span>
+        <button type="button" class="theme-btn active" data-theme="sketch">✏️ 手繪相機</button>
+        <button type="button" class="theme-btn" data-theme="clay">🏡 黏土小城</button>
+      </div>
+
+      <div class="style-bar">
+        <span class="style-label">故事語氣：</span>
+        <button type="button" class="style-btn active" data-style="cozy">溫馨日常</button>
+        <button type="button" class="style-btn" data-style="adventure">奇幻冒險</button>
+        <button type="button" class="style-btn" data-style="witty">俏皮幽默</button>
+      </div>
     </div>
 
-    <!-- 手繪取景上傳區 -->
     <div class="viewfinder-dropzone" id="dropZone" role="button" tabindex="0" aria-label="開啟取景框或拖曳照片上傳">
       <div style="font-weight: 700; font-size: 1.02rem;">點一下開啟取景框，或把照片拖進來</div>
       <div style="font-size: 0.84rem; color: var(--ink-muted); margin-top: 5px;">
@@ -455,20 +798,68 @@
       <input type="file" id="imageInput" accept="image/*" hidden />
     </div>
 
-    <!-- 壓縮資訊提示 -->
     <div class="compression-badge" id="compressionInfo">
       <span id="sizeDetail">尺寸：-- ｜ 原始：-- → 壓縮後：--</span>
       <span class="badge-tag" id="savedRatio">節省 0%</span>
     </div>
 
-    <!-- 預覽圖片 -->
     <div class="preview-box" id="previewBox">
       <div class="viewfinder-frame">
-        <img id="previewImage" alt="手繪觀景窗預覽圖" />
+        <img id="previewImage" alt="觀景窗預覽圖" />
       </div>
     </div>
 
-    <!-- 看圖說故事結果區 -->
+    <!-- 會說話的主持人舞台（預設直接顯示歡迎狀態） -->
+    <section class="host-stage" id="hostStage" aria-label="會說話的主持人與同步字幕">
+      <div class="host-layout">
+        <div class="host-avatar-panel">
+          <svg class="host-svg" id="hostAvatar" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <path d="M24 58 C24 30, 96 30, 96 58" stroke="#2b2623" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="16" y="50" width="12" height="22" rx="6" fill="#dbeafe" stroke="#2b2623" stroke-width="2.8"/>
+            <rect x="92" y="50" width="12" height="22" rx="6" fill="#ede9fe" stroke="#2b2623" stroke-width="2.8"/>
+            <path d="M98 70 Q96 92 76 92" stroke="#2b2623" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="74" cy="92" r="4.5" fill="#f97316" stroke="#2b2623" stroke-width="2"/>
+
+            <path d="M32 46 C34 26, 86 26, 88 46 C92 72, 82 96, 60 96 C38 96, 28 72, 32 46 Z" fill="#fff7ed" stroke="#2b2623" stroke-width="3"/>
+            <path d="M33 48 Q45 34 57 49 Q66 35 76 48 Q82 39 87 48" fill="#2b2623" stroke="#2b2623" stroke-width="2.5" stroke-linejoin="round"/>
+
+            <circle cx="46" cy="63" r="4.2" fill="#2b2623"/>
+            <circle cx="47.5" cy="61.5" r="1.4" fill="#ffffff"/>
+            <circle cx="74" cy="63" r="4.2" fill="#2b2623"/>
+            <circle cx="75.5" cy="61.5" r="1.4" fill="#ffffff"/>
+
+            <line class="host-eye-lid" x1="40" y1="63" x2="52" y2="63" stroke="#2b2623" stroke-width="3" stroke-linecap="round"/>
+            <line class="host-eye-lid" x1="68" y1="63" x2="80" y2="63" stroke="#2b2623" stroke-width="3" stroke-linecap="round"/>
+
+            <ellipse cx="38" cy="71" rx="5" ry="2.8" fill="#fdba74" opacity="0.75"/>
+            <ellipse cx="82" cy="71" rx="5" ry="2.8" fill="#fdba74" opacity="0.75"/>
+
+            <g id="hostMouth" class="host-mouth mouth-a">
+              <ellipse cx="60" cy="79" rx="7.5" ry="5.5" fill="#fb7185" stroke="#2b2623" stroke-width="2.5"/>
+              <path d="M55 81 Q60 77 65 81" fill="#fda4af"/>
+            </g>
+          </svg>
+          <span class="host-name-pill">🎙️ 小光主播</span>
+        </div>
+
+        <div class="host-broadcast-panel">
+          <div class="host-controls">
+            <span class="host-badge-title">即時導覽播報與同步字幕</span>
+            <div class="host-btn-group">
+              <button type="button" class="host-action-btn" id="speakStoryBtn">🔊 朗讀故事</button>
+              <button type="button" class="host-action-btn" id="stopSpeechBtn">⏹ 停止</button>
+            </div>
+          </div>
+
+          <div class="subtitle-box" aria-live="polite">
+            <p class="subtitle-line" id="liveSubtitleText">哈囉！我是小光主播，選一張照片按下快門，我就替你把畫面說成故事囉！</p>
+          </div>
+
+          <div class="keyword-stage" id="keywordStage" aria-label="動畫關鍵字圖形"></div>
+        </div>
+      </div>
+    </section>
+
     <div class="story-box" id="storyBox">
       <div class="story-header">
         <div class="story-title">📖 觀景窗裡的故事</div>
@@ -494,15 +885,21 @@
     const rewriteBtn = document.getElementById('rewriteBtn');
     const statusText = document.getElementById('statusText');
     const styleButtons = document.querySelectorAll('.style-btn');
+    const themeButtons = document.querySelectorAll('.theme-btn');
 
-    // 相機機頂 LCD 時鐘與底片計數器 DOM
+    const hostStage = document.getElementById('hostStage');
+    const hostMouth = document.getElementById('hostMouth');
+    const speakStoryBtn = document.getElementById('speakStoryBtn');
+    const stopSpeechBtn = document.getElementById('stopSpeechBtn');
+    const liveSubtitleText = document.getElementById('liveSubtitleText');
+    const keywordStage = document.getElementById('keywordStage');
+
     const lcdDateText = document.getElementById('lcdDateText');
     const lcdTimeText = document.getElementById('lcdTimeText');
     const filmCounterText = document.getElementById('filmCounterText');
     const weekDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     let shotCount = 0;
 
-    // 零依賴、零延遲更新機頂 LCD 本地時間
     function updateCameraClock() {
       const now = new Date();
       const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -523,7 +920,220 @@
     let mobileNetModel = null;
     let cocoModel = null;
     let currentStyle = 'cozy';
+    let currentTheme = 'sketch';
     let lastVisualCues = null;
+    let currentParagraphs = ['哈囉！我是小光主播，選一張照片按下快門，我就替你把畫面說成故事囉！'];
+
+    let lipSyncTimer = null;
+    let fallbackCaptionTimer = null;
+    let isSpeakingActive = false;
+    const mouthShapes = ['mouth-a', 'mouth-o', 'mouth-e'];
+    let mouthIndex = 0;
+
+    themeButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        themeButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTheme = btn.dataset.theme;
+        document.body.classList.toggle('theme-clay', currentTheme === 'clay');
+        if (lastVisualCues) {
+          renderAnimatedKeywords(lastVisualCues, currentStyle);
+        } else {
+          renderWelcomeKeywords();
+        }
+      });
+    });
+
+    const keywordSvgMap = {
+      小貓: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M5 10L7 4l4 4h2l4-4 2 6c1 2 1 6-1 8-2 2-12 2-14 0-2-2-2-6-1-8z" fill="#fde68a"/><circle cx="9.5" cy="12" r="1.2" fill="#2b2623"/><circle cx="14.5" cy="12" r="1.2" fill="#2b2623"/></svg>`,
+      小狗: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M6 10c0-3 3-5 6-5s6 2 6 5v5c0 3-2 5-6 5s-6-2-6-5v-5z" fill="#fed7aa"/><path d="M5 8c-2 1-2 6 0 7M19 8c2 1 2 6 0 7" stroke-linecap="round"/><circle cx="9.5" cy="11" r="1.2" fill="#2b2623"/><circle cx="14.5" cy="11" r="1.2" fill="#2b2623"/></svg>`,
+      盆栽: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M8 14h8l-1 6H9l-1-6z" fill="#fdba74"/><path d="M12 14V7M12 10c-3-2-5-1-5 1M12 9c3-2 5-1 5 1" stroke-linecap="round"/></svg>`,
+      小盆栽: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M8 14h8l-1 6H9l-1-6z" fill="#fdba74"/><path d="M12 14V7M12 10c-3-2-5-1-5 1M12 9c3-2 5-1 5 1" stroke-linecap="round"/></svg>`,
+      杯子: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M6 8h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V8z" fill="#bae6fd"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/></svg>`,
+      書本: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><path d="M4 6a2 2 0 0 1 2-2h5v15H6a2 2 0 0 0-2 2V6zm16 0a2 2 0 0 0-2-2h-5v15h5a2 2 0 0 1 2 2V6z" fill="#ddd6fe"/></svg>`,
+      旅人: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><circle cx="12" cy="7" r="3.5" fill="#fde68a"/><path d="M6 20c0-3.3 2.7-6 6-6s6 2.7 6 6" fill="#bfdbfe"/></svg>`
+    };
+
+    const defaultKeywordIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2b2623" stroke-width="2.2"><polygon points="12 3 14.8 9 21 9.8 16.4 14.2 17.6 20.5 12 17.4 6.4 20.5 7.6 14.2 3 9.8 9.2 9 12 3" fill="#fef08a"/></svg>`;
+
+    function getKeywordSvg(word) {
+      return keywordSvgMap[word] || defaultKeywordIcon;
+    }
+
+    function setMouthShape(shapeClass) {
+      hostMouth.classList.remove('mouth-a', 'mouth-o', 'mouth-e');
+      hostMouth.classList.add(shapeClass);
+    }
+
+    function startLipSyncLoop() {
+      stopLipSyncLoop();
+      lipSyncTimer = setInterval(() => {
+        mouthIndex = (mouthIndex + 1) % mouthShapes.length;
+        setMouthShape(mouthShapes[mouthIndex]);
+      }, 130);
+    }
+
+    function stopLipSyncLoop() {
+      if (lipSyncTimer) {
+        clearInterval(lipSyncTimer);
+        lipSyncTimer = null;
+      }
+      setMouthShape('mouth-a');
+    }
+
+    function stopSpeech() {
+      isSpeakingActive = false;
+      hostStage.classList.remove('speaking');
+      stopLipSyncLoop();
+      if (fallbackCaptionTimer) {
+        clearTimeout(fallbackCaptionTimer);
+        fallbackCaptionTimer = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      document.querySelectorAll('.story-paragraph').forEach(p => p.classList.remove('active-para'));
+    }
+
+    function highlightParagraph(index) {
+      const paras = document.querySelectorAll('.story-paragraph');
+      paras.forEach((p, idx) => {
+        p.classList.toggle('active-para', idx === index);
+      });
+    }
+
+    function renderWelcomeKeywords() {
+      keywordStage.innerHTML = '';
+      const welcomeWords = currentTheme === 'clay'
+        ? ['黏土小城', '小光主播', '快門故事']
+        : ['手繪相機', '小光主播', '同步字幕'];
+      welcomeWords.forEach((word, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'keyword-chip';
+        chip.style.animationDelay = `${i * 110}ms`;
+        chip.innerHTML = `<span class="keyword-icon">${getKeywordSvg(word)}</span><span>${word}</span>`;
+        keywordStage.appendChild(chip);
+      });
+    }
+
+    renderWelcomeKeywords();
+
+    function renderAnimatedKeywords(cues, style) {
+      keywordStage.innerHTML = '';
+      const styleTagMap = {
+        cozy: currentTheme === 'clay' ? '黏土暖屋' : '溫馨微光',
+        adventure: currentTheme === 'clay' ? '小鎮探險' : '奇幻線索',
+        witty: currentTheme === 'clay' ? '捏塑劇場' : '俏皮劇場'
+      };
+      const candidates = [
+        ...(cues.objects || []).slice(0, 3),
+        cues.scene,
+        styleTagMap[style]
+      ].filter(Boolean);
+
+      const uniqueKeywords = [...new Set(candidates)].slice(0, 4);
+
+      uniqueKeywords.forEach((word, i) => {
+        setTimeout(() => {
+          const chip = document.createElement('span');
+          chip.className = 'keyword-chip';
+          chip.innerHTML = `<span class="keyword-icon">${getKeywordSvg(word)}</span><span>${word}</span>`;
+          keywordStage.appendChild(chip);
+        }, i * 160);
+      });
+    }
+
+    function renderSyncedCaption(sentence, charIndex = 0) {
+      if (!sentence) return;
+      const safeStart = Math.max(0, Math.min(charIndex, sentence.length - 1));
+      const before = sentence.slice(0, safeStart);
+      const focusSlice = sentence.slice(safeStart, Math.min(sentence.length, safeStart + 6));
+      const after = sentence.slice(Math.min(sentence.length, safeStart + 6));
+      liveSubtitleText.innerHTML = `${before}<span class="subtitle-highlight">${focusSlice}</span>${after}`;
+    }
+
+    function speakStoryParagraphs(paragraphs) {
+      stopSpeech();
+      if (!paragraphs || paragraphs.length === 0) return;
+
+      isSpeakingActive = true;
+      hostStage.classList.add('speaking');
+      startLipSyncLoop();
+
+      const hasSpeechApi = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+      const voices = hasSpeechApi ? window.speechSynthesis.getVoices() : [];
+      const zhVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('zh'));
+
+      function playParagraphAt(index) {
+        if (!isSpeakingActive || index >= paragraphs.length) {
+          stopSpeech();
+          return;
+        }
+
+        const text = paragraphs[index];
+        highlightParagraph(index);
+        renderSyncedCaption(text, 0);
+
+        if (hasSpeechApi) {
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'zh-TW';
+          utterance.rate = 1.02;
+          utterance.pitch = 1.12;
+          if (zhVoice) utterance.voice = zhVoice;
+
+          let charCursor = 0;
+          const progressiveTimer = setInterval(() => {
+            if (!isSpeakingActive) {
+              clearInterval(progressiveTimer);
+              return;
+            }
+            charCursor = Math.min(text.length - 1, charCursor + 2);
+            renderSyncedCaption(text, charCursor);
+          }, 180);
+
+          utterance.onboundary = (event) => {
+            if (typeof event.charIndex === 'number') {
+              charCursor = event.charIndex;
+              renderSyncedCaption(text, charCursor);
+              mouthIndex = (mouthIndex + 1) % mouthShapes.length;
+              setMouthShape(mouthShapes[mouthIndex]);
+            }
+          };
+
+          utterance.onend = () => {
+            clearInterval(progressiveTimer);
+            playParagraphAt(index + 1);
+          };
+
+          utterance.onerror = () => {
+            clearInterval(progressiveTimer);
+            runFallbackTiming(text, () => playParagraphAt(index + 1));
+          };
+
+          window.speechSynthesis.speak(utterance);
+        } else {
+          runFallbackTiming(text, () => playParagraphAt(index + 1));
+        }
+      }
+
+      function runFallbackTiming(text, onDone) {
+        let pos = 0;
+        const stepMs = 150;
+        function tick() {
+          if (!isSpeakingActive) return;
+          if (pos >= text.length) {
+            onDone();
+            return;
+          }
+          renderSyncedCaption(text, pos);
+          pos += 2;
+          fallbackCaptionTimer = setTimeout(tick, stepMs);
+        }
+        tick();
+      }
+
+      playParagraphAt(0);
+    }
 
     const labelMap = {
       person: '旅人',
@@ -566,7 +1176,6 @@
       return rawLabel.split(',')[0].trim();
     }
 
-    // 1. 載入瀏覽器端辨識模型
     async function loadModels() {
       try {
         [mobileNetModel, cocoModel] = await Promise.all([
@@ -581,7 +1190,6 @@
     }
     loadModels();
 
-    // 2. 前端圖片壓縮與等比例縮放
     function compressImage(file, {
       maxWidth = 1280,
       maxHeight = 1280,
@@ -660,7 +1268,6 @@
       return arr[Math.floor(Math.random() * arr.length)];
     }
 
-    // 3. 看圖說故事生成器
     function buildStory(cues, style) {
       const mainObj = cues.objects[0] || '這個角落';
       const secondObj = cues.objects[1] || cues.scene || '光影';
@@ -677,7 +1284,7 @@
           `如果${mainObj}會說話，大概會告訴我們今天又發生了什麼意想不到的小插曲。`
         ];
         const endings = [
-          `於是，這格畫面被收進了手繪底片裡，等待下一次出發。`,
+          `於是，這格畫面被收進了底片裡，等待下一次出發。`,
           `故事就在光影交錯的瞬間定格，留給看照片的人無限想像。`
         ];
         return [pickRandom(openers), pickRandom(middles), pickRandom(endings)];
@@ -701,7 +1308,7 @@
 
       const openers = [
         `午後的時光悄悄落進畫面裡，${mainObj}靜靜待在那裡，像是在等一個剛剛好回家的腳步。`,
-        `翻開這張手繪底片，最先映入眼簾的是${mainObj}，帶著一種讓人安心的熟悉感。`
+        `翻開這張底片，最先映入眼簾的是${mainObj}，帶著一種讓人安心的熟悉感。`
       ];
       const middles = [
         `四周圍繞著「${sceneMood}」的氣息，連${secondObj}也跟著柔和了下來，彷彿時間在這一刻慢了半拍。`,
@@ -714,18 +1321,25 @@
       return [pickRandom(openers), pickRandom(middles), pickRandom(endings)];
     }
 
-    function renderStory() {
+    function renderStory({ autoSpeak = true } = {}) {
       if (!lastVisualCues) return;
-      const paragraphs = buildStory(lastVisualCues, currentStyle);
-      storyContent.innerHTML = paragraphs
+      currentParagraphs = buildStory(lastVisualCues, currentStyle);
+      storyContent.innerHTML = currentParagraphs
         .map(text => `<p class="story-paragraph">${text}</p>`)
         .join('');
       storyBox.classList.add('show');
+      renderAnimatedKeywords(lastVisualCues, currentStyle);
+
+      if (autoSpeak) {
+        speakStoryParagraphs(currentParagraphs);
+      } else {
+        liveSubtitleText.textContent = currentParagraphs[0] || '';
+      }
     }
 
-    // 4. 處理上傳、壓縮與看圖說故事流程
     async function handleFileUpload(rawFile) {
       if (!rawFile) return;
+      stopSpeech();
       statusText.textContent = '正在替照片瘦身，並構思畫面故事中...';
 
       try {
@@ -764,8 +1378,8 @@
           const scene = classifications[0] ? translateLabel(classifications[0].className) : '';
 
           lastVisualCues = { objects, scene };
-          renderStory();
-          statusText.textContent = '故事寫好囉！你也可以切換語氣或按「換一個版本說說看」。';
+          renderStory({ autoSpeak: true });
+          statusText.textContent = '小光主播已經開始播報囉！你也可以切換視覺樣式、語氣或按「換一個版本說說看」。';
         };
 
         previewImage.src = dataUrl;
@@ -776,22 +1390,36 @@
       }
     }
 
-    // 切換說故事語氣
+    speakStoryBtn.addEventListener('click', () => {
+      if (currentParagraphs.length > 0) {
+        speakStoryParagraphs(currentParagraphs);
+      }
+    });
+
+    stopSpeechBtn.addEventListener('click', () => {
+      stopSpeech();
+      liveSubtitleText.textContent = '已暫停播報，隨時可按「朗讀故事」繼續聽小光說故事。';
+    });
+
     styleButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         styleButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentStyle = btn.dataset.style;
-        renderStory();
+        if (lastVisualCues) {
+          renderStory({ autoSpeak: true });
+        }
       });
     });
 
-    // 重新生成不同版本的故事
     rewriteBtn.addEventListener('click', () => {
-      renderStory();
+      if (lastVisualCues) {
+        renderStory({ autoSpeak: true });
+      } else {
+        speakStoryParagraphs(currentParagraphs);
+      }
     });
 
-    // 明確開啟檔案選擇器（按鈕與取景框分開處理冒泡，避免重複觸發）
     function openPhotoPicker(e) {
       if (e) e.stopPropagation();
       imageInput.click();
