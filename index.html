@@ -223,16 +223,24 @@
       color: #ffffff;
       border: 2px solid var(--border-sketch);
       border-radius: 999px;
+      font-family: inherit;
       font-weight: 700;
       font-size: 0.95rem;
+      cursor: pointer;
       box-shadow: 3px 3px 0 var(--border-sketch);
       transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
+    .shutter-btn:hover,
     .viewfinder-dropzone:hover .shutter-btn {
       background: var(--shutter-coral-hover);
       transform: translate(-1px, -1px);
       box-shadow: 4px 4px 0 var(--border-sketch);
+    }
+
+    .shutter-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 var(--border-sketch);
     }
 
     .shutter-dot {
@@ -434,12 +442,393 @@
     </div>
 
     <!-- 手繪取景上傳區 -->
-    <div class="viewfinder-dropzone" id="dropZone">
+    <div class="viewfinder-dropzone" id="dropZone" role="button" tabindex="0" aria-label="開啟取景框或拖曳照片上傳">
       <div style="font-weight: 700; font-size: 1.02rem;">點一下開啟取景框，或把照片拖進來</div>
       <div style="font-size: 0.84rem; color: var(--ink-muted); margin-top: 5px;">
         支援 JPG、PNG、WebP｜自動等比例縮放至 1280px 以內並壓縮
       </div>
-      <span class="shutter-btn">
-        <span class="shutter-dot"></span> 按下快門說故事
-      </span>
-      <input type="file" id="imageInput" accept="image/*" hidden
+      <div>
+        <button type="button" class="shutter-btn" id="selectPhotoBtn">
+          <span class="shutter-dot"></span> 按下快門說故事
+        </button>
+      </div>
+      <input type="file" id="imageInput" accept="image/*" hidden />
+    </div>
+
+    <!-- 壓縮資訊提示 -->
+    <div class="compression-badge" id="compressionInfo">
+      <span id="sizeDetail">尺寸：-- ｜ 原始：-- → 壓縮後：--</span>
+      <span class="badge-tag" id="savedRatio">節省 0%</span>
+    </div>
+
+    <!-- 預覽圖片 -->
+    <div class="preview-box" id="previewBox">
+      <div class="viewfinder-frame">
+        <img id="previewImage" alt="手繪觀景窗預覽圖" />
+      </div>
+    </div>
+
+    <!-- 看圖說故事結果區 -->
+    <div class="story-box" id="storyBox">
+      <div class="story-header">
+        <div class="story-title">📖 觀景窗裡的故事</div>
+        <button type="button" class="rewrite-btn" id="rewriteBtn">換一個版本說說看</button>
+      </div>
+      <div id="storyContent"></div>
+    </div>
+
+    <div class="status-text" id="statusText">正在準備相機與故事靈感，請稍候...</div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const selectPhotoBtn = document.getElementById('selectPhotoBtn');
+    const imageInput = document.getElementById('imageInput');
+    const previewBox = document.getElementById('previewBox');
+    const previewImage = document.getElementById('previewImage');
+    const compressionInfo = document.getElementById('compressionInfo');
+    const sizeDetail = document.getElementById('sizeDetail');
+    const savedRatio = document.getElementById('savedRatio');
+    const storyBox = document.getElementById('storyBox');
+    const storyContent = document.getElementById('storyContent');
+    const rewriteBtn = document.getElementById('rewriteBtn');
+    const statusText = document.getElementById('statusText');
+    const styleButtons = document.querySelectorAll('.style-btn');
+
+    // 相機機頂 LCD 時鐘與底片計數器 DOM
+    const lcdDateText = document.getElementById('lcdDateText');
+    const lcdTimeText = document.getElementById('lcdTimeText');
+    const filmCounterText = document.getElementById('filmCounterText');
+    const weekDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    let shotCount = 0;
+
+    // 零依賴、零延遲更新機頂 LCD 本地時間
+    function updateCameraClock() {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const week = weekDays[now.getDay()];
+
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+
+      lcdDateText.textContent = `${month}/${day} (${week})`;
+      lcdTimeText.textContent = `${hours}:${minutes}:${seconds}`;
+    }
+
+    updateCameraClock();
+    setInterval(updateCameraClock, 1000);
+
+    let mobileNetModel = null;
+    let cocoModel = null;
+    let currentStyle = 'cozy';
+    let lastVisualCues = null;
+
+    const labelMap = {
+      person: '旅人',
+      couch: '柔軟沙發',
+      sofa: '柔軟沙發',
+      chair: '椅子',
+      table: '桌子',
+      'dining table': '餐桌',
+      cup: '杯子',
+      bottle: '瓶子',
+      tv: '螢幕',
+      laptop: '筆電',
+      cell: '手機',
+      'cell phone': '手機',
+      book: '書本',
+      potted: '盆栽',
+      'potted plant': '小盆栽',
+      dog: '小狗',
+      cat: '小貓',
+      bird: '小鳥',
+      car: '車子',
+      bicycle: '單車',
+      window: '窗戶',
+      clock: '時鐘',
+      bed: '床鋪',
+      backpack: '背包',
+      handbag: '手提包',
+      banana: '香蕉',
+      apple: '蘋果',
+      pizza: '披薩',
+      cake: '蛋糕'
+    };
+
+    function translateLabel(rawLabel) {
+      const cleaned = rawLabel.split(',')[0].trim().toLowerCase();
+      if (labelMap[cleaned]) return labelMap[cleaned];
+      for (const [key, zh] of Object.entries(labelMap)) {
+        if (cleaned.includes(key)) return zh;
+      }
+      return rawLabel.split(',')[0].trim();
+    }
+
+    // 1. 載入瀏覽器端辨識模型
+    async function loadModels() {
+      try {
+        [mobileNetModel, cocoModel] = await Promise.all([
+          mobilenet.load(),
+          cocoSsd.load()
+        ]);
+        statusText.textContent = '相機準備好了！選一張照片，一起看看畫面裡藏著什麼故事。';
+      } catch (err) {
+        console.error('模型載入失敗:', err);
+        statusText.textContent = '模型載入失敗，請重新整理頁面再試';
+      }
+    }
+    loadModels();
+
+    // 2. 前端圖片壓縮與等比例縮放
+    function compressImage(file, {
+      maxWidth = 1280,
+      maxHeight = 1280,
+      quality = 0.8,
+      mimeType = 'image/jpeg'
+    } = {}) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          return reject(new Error('請選擇有效的圖片檔案'));
+        }
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+          const img = new Image();
+          img.src = event.target.result;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxWidth || height > maxHeight) {
+              const ratio = Math.min(maxWidth / width, maxHeight / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (mimeType === 'image/jpeg') {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, width, height);
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) return reject(new Error('圖片壓縮失敗'));
+                if (blob.size >= file.size) {
+                  return resolve({
+                    file,
+                    dataUrl: event.target.result,
+                    originalSize: file.size,
+                    compressedSize: file.size,
+                    width,
+                    height
+                  });
+                }
+                const newFileName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+                const compressedFile = new File([blob], newFileName, {
+                  type: mimeType,
+                  lastModified: Date.now()
+                });
+                resolve({
+                  file: compressedFile,
+                  dataUrl: canvas.toDataURL(mimeType, quality),
+                  originalSize: file.size,
+                  compressedSize: compressedFile.size,
+                  width,
+                  height
+                });
+              },
+              mimeType,
+              quality
+            );
+          };
+          img.onerror = (err) => reject(err);
+        };
+        reader.onerror = (err) => reject(err);
+      });
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // 3. 看圖說故事生成器
+    function buildStory(cues, style) {
+      const mainObj = cues.objects[0] || '這個角落';
+      const secondObj = cues.objects[1] || cues.scene || '光影';
+      const sceneMood = cues.scene || '靜謐時刻';
+
+      if (style === 'adventure') {
+        const openers = [
+          `快門喀擦一聲，觀景窗意外捕捉到了「${sceneMood}」的秘密基地。`,
+          `在「${sceneMood}」的微光裡，探險家的目光停在了${mainObj}上。`,
+          `這張照片像是某段旅程的中繼站，${mainObj}安靜地守候在畫面中央。`
+        ];
+        const middles = [
+          `一旁的${secondObj}彷彿藏著尚未解開的線索，只要再靠近一點，就能聽見風穿過畫面的聲音。`,
+          `如果${mainObj}會說話，大概會告訴我們今天又發生了什麼意想不到的小插曲。`
+        ];
+        const endings = [
+          `於是，這格畫面被收進了手繪底片裡，等待下一次出發。`,
+          `故事就在光影交錯的瞬間定格，留給看照片的人無限想像。`
+        ];
+        return [pickRandom(openers), pickRandom(middles), pickRandom(endings)];
+      }
+
+      if (style === 'witty') {
+        const openers = [
+          `鏡頭剛對準，${mainObj}就搶先站到了 C 位，架勢十足得像在拍雜誌封面。`,
+          `這畫面怎麼看都很有戲——${mainObj}一派輕鬆，旁邊的${secondObj}則像是在默默旁觀。`
+        ];
+        const middles = [
+          `在「${sceneMood}」的氣氛加持下，連空氣都變得特別悠閒，讓人忍不住想放慢腳步跟著發呆。`,
+          `如果說這是一部短片，現在大概演到主角決定先休息一下、晚點再說的橋段。`
+        ];
+        const endings = [
+          `快門按下的那一刻，平凡日常瞬間升級成了值得珍藏的小劇場。`,
+          `沒有華麗特效，卻莫名讓人嘴角上揚，這就是看圖說故事最迷人的地方。`
+        ];
+        return [pickRandom(openers), pickRandom(middles), pickRandom(endings)];
+      }
+
+      const openers = [
+        `午後的時光悄悄落進畫面裡，${mainObj}靜靜待在那裡，像是在等一個剛剛好回家的腳步。`,
+        `翻開這張手繪底片，最先映入眼簾的是${mainObj}，帶著一種讓人安心的熟悉感。`
+      ];
+      const middles = [
+        `四周圍繞著「${sceneMood}」的氣息，連${secondObj}也跟著柔和了下來，彷彿時間在這一刻慢了半拍。`,
+        `沒有匆忙也沒有喧囂，只有眼前的${mainObj}與${secondObj}，把平凡的一天拼成了溫暖的片段。`
+      ];
+      const endings = [
+        `願每個被快門留住的瞬間，都能像這樣溫柔地陪伴著我們。`,
+        `把這份安穩記在心底，等下次再看這張照片時，依然能感受到當下的溫度。`
+      ];
+      return [pickRandom(openers), pickRandom(middles), pickRandom(endings)];
+    }
+
+    function renderStory() {
+      if (!lastVisualCues) return;
+      const paragraphs = buildStory(lastVisualCues, currentStyle);
+      storyContent.innerHTML = paragraphs
+        .map(text => `<p class="story-paragraph">${text}</p>`)
+        .join('');
+      storyBox.classList.add('show');
+    }
+
+    // 4. 處理上傳、壓縮與看圖說故事流程
+    async function handleFileUpload(rawFile) {
+      if (!rawFile) return;
+      statusText.textContent = '正在替照片瘦身，並構思畫面故事中...';
+
+      try {
+        const {
+          dataUrl,
+          originalSize,
+          compressedSize,
+          width,
+          height
+        } = await compressImage(rawFile, {
+          maxWidth: 1280,
+          maxHeight: 1280,
+          quality: 0.8
+        });
+
+        shotCount += 1;
+        filmCounterText.textContent = `EXP [${String(shotCount).padStart(2, '0')}]`;
+
+        const savedPercent = Math.max(0, Math.round((1 - compressedSize / originalSize) * 100));
+        sizeDetail.textContent = `尺寸：${width}×${height} ｜ 原始：${formatBytes(originalSize)} → 壓縮後：${formatBytes(compressedSize)}`;
+        savedRatio.textContent = savedPercent > 0 ? `節省 ${savedPercent}%` : '已為最佳大小';
+        compressionInfo.classList.add('show');
+
+        previewImage.onload = async () => {
+          if (!mobileNetModel || !cocoModel) {
+            statusText.textContent = '照片壓縮完成（模型尚未載入完成）';
+            return;
+          }
+
+          const [classifications, detections] = await Promise.all([
+            mobileNetModel.classify(previewImage),
+            cocoModel.detect(previewImage)
+          ]);
+
+          const objects = [...new Set(detections.map(d => translateLabel(d.class)))];
+          const scene = classifications[0] ? translateLabel(classifications[0].className) : '';
+
+          lastVisualCues = { objects, scene };
+          renderStory();
+          statusText.textContent = '故事寫好囉！你也可以切換語氣或按「換一個版本說說看」。';
+        };
+
+        previewImage.src = dataUrl;
+        previewBox.classList.add('show');
+      } catch (error) {
+        console.error(error);
+        statusText.textContent = '圖片處理發生錯誤：' + error.message;
+      }
+    }
+
+    // 切換說故事語氣
+    styleButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        styleButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentStyle = btn.dataset.style;
+        renderStory();
+      });
+    });
+
+    // 重新生成不同版本的故事
+    rewriteBtn.addEventListener('click', () => {
+      renderStory();
+    });
+
+    // 明確開啟檔案選擇器（按鈕與取景框分開處理冒泡，避免重複觸發）
+    function openPhotoPicker(e) {
+      if (e) e.stopPropagation();
+      imageInput.click();
+    }
+
+    selectPhotoBtn.addEventListener('click', openPhotoPicker);
+    dropZone.addEventListener('click', () => openPhotoPicker());
+    dropZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPhotoPicker();
+      }
+    });
+
+    imageInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) {
+        await handleFileUpload(file);
+      }
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        await handleFileUpload(file);
+      }
+    });
+  </script>
+</body>
+</html>
