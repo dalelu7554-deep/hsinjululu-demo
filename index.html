@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemma 多模態影像分析助手</title>
+  <title>Gemma 多模態影像分析助手｜手繪相機版</title>
   <link rel="stylesheet" href="style.css" />
   <!-- 載入瀏覽器端免金鑰 AI 視覺辨識模型 (TensorFlow.js + MobileNet + COCO-SSD) -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
@@ -11,16 +11,16 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     :root {
-      --bg-gradient-start: #f3e8ff;
-      --bg-gradient-end: #e9d5ff;
-      --card-bg: #ffffff;
-      --primary-purple: #8b5cf6;
-      --primary-purple-hover: #7c3aed;
-      --primary-purple-light: #ede9fe;
-      --primary-purple-soft: #faf5ff;
-      --border-purple: #d8b4fe;
-      --text-dark: #3b0764;
-      --text-muted: #6b21a8;
+      --paper-bg: #fbf8f1;
+      --paper-dot: #dcd4c4;
+      --card-bg: #fffdf9;
+      --ink-color: #2b2623;
+      --ink-muted: #5c534c;
+      --accent-sky: #dbeafe;
+      --accent-lavender: #ede9fe;
+      --shutter-coral: #f97316;
+      --shutter-coral-hover: #ea580c;
+      --border-sketch: #2b2623;
     }
 
     * {
@@ -30,84 +30,126 @@
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-      background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
-      color: var(--text-dark);
+      font-family: "Comic Sans MS", "Chalkboard SE", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background-color: var(--paper-bg);
+      background-image: radial-gradient(var(--paper-dot) 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+      color: var(--ink-color);
       padding: 32px 16px;
       display: flex;
       justify-content: center;
       align-items: flex-start;
     }
 
-    .container {
+    .sketch-card {
       width: 100%;
       max-width: 760px;
       background: var(--card-bg);
-      border-radius: 20px;
+      border: 2.5px solid var(--border-sketch);
+      border-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
       padding: 28px;
-      box-shadow: 0 12px 32px rgba(107, 33, 168, 0.12);
-      border: 1px solid var(--border-purple);
+      box-shadow: 6px 6px 0px var(--border-sketch);
+      position: relative;
+    }
+
+    /* 頂部手繪相機標題列 */
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .camera-icon-wrap {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+      background: var(--accent-sky);
+      border: 2px solid var(--border-sketch);
+      border-radius: 14px 18px 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 3px 3px 0 var(--border-sketch);
+      transform: rotate(-3deg);
     }
 
     h1 {
-      margin: 0 0 8px;
-      font-size: 1.6rem;
-      color: var(--text-dark);
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: 0.5px;
+      color: var(--ink-color);
     }
 
     .subtitle {
-      margin: 0 0 24px;
-      color: var(--text-muted);
-      font-size: 0.95rem;
+      margin: 0 0 22px;
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+      padding-left: 4px;
     }
 
-    /* 上傳拖曳區 */
-    .upload-area {
-      border: 2px dashed var(--border-purple);
-      background: var(--primary-purple-soft);
-      border-radius: 16px;
-      padding: 32px 20px;
+    /* 手繪取景框上傳區 */
+    .viewfinder-dropzone {
+      position: relative;
+      border: 2.5px dashed var(--border-sketch);
+      background: var(--accent-lavender);
+      border-radius: 16px 20px 14px 22px;
+      padding: 34px 20px;
       text-align: center;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: transform 0.15s ease, background-color 0.2s ease;
     }
 
-    .upload-area:hover,
-    .upload-area.dragover {
-      border-color: var(--primary-purple);
-      background: var(--primary-purple-light);
+    .viewfinder-dropzone:hover,
+    .viewfinder-dropzone.dragover {
+      background: var(--accent-sky);
+      transform: translateY(-2px);
     }
 
-    .upload-btn {
-      display: inline-block;
-      margin-top: 10px;
-      padding: 10px 20px;
-      background: var(--primary-purple);
-      color: #fff;
-      border-radius: 10px;
-      font-weight: 600;
+    .shutter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 10px 22px;
+      background: var(--shutter-coral);
+      color: #ffffff;
+      border: 2px solid var(--border-sketch);
+      border-radius: 999px;
+      font-weight: 700;
       font-size: 0.95rem;
-      transition: background 0.2s;
+      box-shadow: 3px 3px 0 var(--border-sketch);
+      transition: transform 0.12s ease, background-color 0.15s ease;
     }
 
-    .upload-area:hover .upload-btn {
-      background: var(--primary-purple-hover);
+    .viewfinder-dropzone:hover .shutter-btn {
+      background: var(--shutter-coral-hover);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--border-sketch);
     }
 
-    /* 壓縮資訊徽章 */
+    .shutter-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1.5px solid var(--border-sketch);
+    }
+
+    /* 壓縮資訊條 */
     .compression-badge {
       display: none;
       margin-top: 16px;
       padding: 10px 14px;
-      background: var(--primary-purple-light);
-      border: 1px solid var(--border-purple);
-      border-radius: 10px;
+      background: var(--accent-sky);
+      border: 2px solid var(--border-sketch);
+      border-radius: 12px 16px 12px 14px;
       font-size: 0.88rem;
-      color: var(--text-dark);
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
+      box-shadow: 3px 3px 0 var(--border-sketch);
     }
 
     .compression-badge.show {
@@ -115,18 +157,19 @@
     }
 
     .badge-tag {
-      background: var(--primary-purple);
+      background: var(--shutter-coral);
       color: #fff;
-      padding: 2px 8px;
+      border: 1.5px solid var(--border-sketch);
+      padding: 2px 10px;
       border-radius: 999px;
-      font-weight: 600;
+      font-weight: 700;
       font-size: 0.8rem;
     }
 
-    /* 圖片預覽區 */
+    /* 手繪觀景窗預覽框 */
     .preview-box {
       display: none;
-      margin-top: 20px;
+      margin-top: 22px;
       text-align: center;
     }
 
@@ -134,21 +177,56 @@
       display: block;
     }
 
+    .viewfinder-frame {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      padding: 12px;
+      background: #fff;
+      border: 2px solid var(--border-sketch);
+      border-radius: 12px;
+      box-shadow: 4px 4px 0 var(--border-sketch);
+    }
+
+    .viewfinder-frame::before,
+    .viewfinder-frame::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .viewfinder-frame::before {
+      top: 18px;
+      left: 18px;
+      border-top: 3px solid var(--shutter-coral);
+      border-left: 3px solid var(--shutter-coral);
+    }
+
+    .viewfinder-frame::after {
+      bottom: 18px;
+      right: 18px;
+      border-bottom: 3px solid var(--shutter-coral);
+      border-right: 3px solid var(--shutter-coral);
+    }
+
     #previewImage {
+      display: block;
       max-width: 100%;
       max-height: 420px;
-      border-radius: 12px;
-      border: 1px solid var(--border-purple);
+      border-radius: 8px;
       object-fit: contain;
     }
 
-    /* AI 分析結果區 */
+    /* AI 分析結果手繪筆記卡 */
     .result-box {
-      margin-top: 20px;
-      padding: 18px;
-      background: var(--primary-purple-soft);
-      border-radius: 14px;
-      border: 1px solid var(--border-purple);
+      margin-top: 22px;
+      padding: 18px 20px;
+      background: #fffdf5;
+      border: 2px solid var(--border-sketch);
+      border-radius: 14px 18px 16px 12px;
+      box-shadow: 4px 4px 0 var(--border-sketch);
       display: none;
     }
 
@@ -158,57 +236,77 @@
 
     .result-title {
       font-weight: 700;
+      font-size: 1rem;
       margin-bottom: 10px;
-      color: var(--text-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .result-list {
       margin: 0;
       padding-left: 20px;
-      line-height: 1.7;
+      line-height: 1.75;
     }
 
     .status-text {
-      margin-top: 12px;
-      font-size: 0.88rem;
-      color: var(--text-muted);
+      margin-top: 16px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
       text-align: center;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Gemma 多模態影像分析助手</h1>
-    <p class="subtitle">上傳圖片後將自動進行前端壓縮優化，並透過瀏覽器端 AI 模型進行即時影像辨識</p>
-
-    <!-- 上傳區塊 -->
-    <div class="upload-area" id="dropZone">
-      <div>點擊選擇圖片，或將圖片拖曳至此處</div>
-      <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
-        支援 JPG、PNG、WebP（自動最佳化縮放至 1280px 以內）
+  <div class="sketch-card">
+    <div class="header-row">
+      <!-- 手繪相機 SVG 插畫 -->
+      <div class="camera-icon-wrap" aria-hidden="true">
+        <svg width="36" height="36" viewBox="0 0 48 48" fill="none" stroke="#2b2623" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 14l2.5-5h13l2.5 5H40a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3h7z" fill="#ffffff"/>
+          <circle cx="24" cy="26.5" r="8" fill="#ede9fe"/>
+          <circle cx="24" cy="26.5" r="3.5" fill="#f97316"/>
+          <circle cx="36.5" cy="19.5" r="1.5" fill="#2b2623"/>
+          <path d="M10 14v-2h4v2" />
+        </svg>
       </div>
-      <span class="upload-btn">選擇圖片檔案</span>
+      <h1>Gemma 多模態影像分析助手</h1>
+    </div>
+    <p class="subtitle">手繪取景風格｜上傳照片自動壓縮瘦身，並用瀏覽器端 AI 模型辨識畫面內容</p>
+
+    <!-- 手繪取景上傳區 -->
+    <div class="viewfinder-dropzone" id="dropZone">
+      <div style="font-weight: 700; font-size: 1.02rem;">點一下開啟取景框，或把照片拖進來</div>
+      <div style="font-size: 0.84rem; color: var(--ink-muted); margin-top: 5px;">
+        支援 JPG、PNG、WebP｜自動等比例縮放至 1280px 以內並壓縮
+      </div>
+      <span class="shutter-btn">
+        <span class="shutter-dot"></span>
+        按下快門選照片
+      </span>
       <input type="file" id="imageInput" accept="image/*" hidden />
     </div>
 
     <!-- 壓縮資訊提示 -->
     <div class="compression-badge" id="compressionInfo">
-      <span id="sizeDetail">原始大小：-- → 壓縮後：--</span>
+      <span id="sizeDetail">尺寸：-- ｜ 原始：-- → 壓縮後：--</span>
       <span class="badge-tag" id="savedRatio">節省 0%</span>
     </div>
 
     <!-- 預覽圖片 -->
     <div class="preview-box" id="previewBox">
-      <img id="previewImage" alt="壓縮後預覽圖" />
+      <div class="viewfinder-frame">
+        <img id="previewImage" alt="手繪觀景窗預覽圖" />
+      </div>
     </div>
 
     <!-- 分析結果 -->
     <div class="result-box" id="resultBox">
-      <div class="result-title">AI 視覺分析結果</div>
+      <div class="result-title">📷 底片沖洗與 AI 辨識筆記</div>
       <ul class="result-list" id="resultList"></ul>
     </div>
 
-    <div class="status-text" id="statusText">正在載入 AI 視覺模型，請稍候...</div>
+    <div class="status-text" id="statusText">正在準備相機與 AI 視覺模型，請稍候...</div>
   </div>
 
   <script>
@@ -233,7 +331,7 @@
           mobilenet.load(),
           cocoSsd.load()
         ]);
-        statusText.textContent = 'AI 模型已就緒，請上傳圖片開始分析';
+        statusText.textContent = '相機與 AI 模型已就緒，快拍一張（或上傳照片）開始分析吧！';
       } catch (err) {
         console.error('模型載入失敗:', err);
         statusText.textContent = 'AI 模型載入失敗，請重新整理頁面再試';
@@ -284,7 +382,6 @@
               (blob) => {
                 if (!blob) return reject(new Error('圖片壓縮失敗'));
 
-                // 若壓縮後反而比原檔大，保留原檔
                 if (blob.size >= file.size) {
                   return resolve({
                     file,
@@ -323,7 +420,6 @@
       });
     }
 
-    // 格式化檔案大小顯示
     function formatBytes(bytes) {
       if (bytes < 1024) return bytes + ' B';
       if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -333,7 +429,7 @@
     // 3. 處理圖片上傳、壓縮與 AI 辨識流程
     async function handleFileUpload(rawFile) {
       if (!rawFile) return;
-      statusText.textContent = '正在壓縮圖片並進行 AI 分析...';
+      statusText.textContent = '正在壓縮底片並進行 AI 分析...';
 
       try {
         const {
@@ -349,17 +445,14 @@
           quality: 0.8
         });
 
-        // 顯示壓縮成效
         const savedPercent = Math.max(0, Math.round((1 - compressedSize / originalSize) * 100));
         sizeDetail.textContent = `尺寸：${width}×${height} ｜ 原始：${formatBytes(originalSize)} → 壓縮後：${formatBytes(compressedSize)}`;
         savedRatio.textContent = savedPercent > 0 ? `節省 ${savedPercent}%` : '已為最佳大小';
         compressionInfo.classList.add('show');
 
-        // 顯示壓縮後的預覽圖
         previewImage.src = dataUrl;
         previewBox.classList.add('show');
 
-        // 等待圖片載入完成後執行 AI 辨識
         previewImage.onload = async () => {
           if (!mobileNetModel || !cocoModel) {
             statusText.textContent = '圖片壓縮完成（AI 模型尚未載入完成）';
@@ -373,17 +466,15 @@
 
           resultList.innerHTML = '';
 
-          // 物件偵測結果
           if (detections.length > 0) {
             const items = detections
               .map(d => `${d.class} (${Math.round(d.score * 100)}%)`)
               .join('、');
             const li = document.createElement('li');
-            li.innerHTML = `<strong>偵測到的物件：</strong>${items}`;
+            li.innerHTML = `<strong>畫面物件：</strong>${items}`;
             resultList.appendChild(li);
           }
 
-          // 場景/主題分類結果
           classifications.slice(0, 3).forEach((item, idx) => {
             const li = document.createElement('li');
             li.innerHTML = `<strong>場景推測 #${idx + 1}：</strong>${item.className}（信心度 ${Math.round(item.probability * 100)}%）`;
@@ -391,25 +482,19 @@
           });
 
           resultBox.classList.add('show');
-          statusText.textContent = '圖片壓縮與分析完成';
+          statusText.textContent = '底片壓縮與 AI 分析完成！';
         };
-
-        // 若你有串接後端 API，可直接使用 compressedFile 放進 FormData 上傳：
-        // const formData = new FormData();
-        // formData.append('image', compressedFile);
       } catch (error) {
         console.error(error);
         statusText.textContent = '圖片處理發生錯誤：' + error.message;
       }
     }
 
-    // 點擊上傳事件
     dropZone.addEventListener('click', () => imageInput.click());
     imageInput.addEventListener('change', (e) => {
       handleFileUpload(e.target.files[0]);
     });
 
-    // 拖曳上傳事件
     dropZone.addEventListener('dragover', (e) => {
       e.preventDefault();
       dropZone.classList.add('dragover');
